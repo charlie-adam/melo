@@ -190,6 +190,31 @@ flowchart LR
   React, Vite and TypeScript, styled with plain CSS and design tokens.
   It talks to Swift through one typed bridge declared in `ui/src/bridge/protocol.ts` and mirrored in `Sources/Melo/Protocol.swift`.
 
+## Control from other tools
+
+While Melo runs, it listens on a Unix socket at `~/Library/Application Support/Melo/control.sock`.
+Only your user can open it, and web pages cannot reach it.
+Send one JSON line, `{ "method", "params" }`, and read one line back, `{ "ok": true, "result" }` or `{ "ok": false, "error" }`:
+
+```bash
+sock="$HOME/Library/Application Support/Melo/control.sock"
+echo '{"method":"player.toggle"}' | nc -U "$sock"
+echo '{"method":"player.seek","params":{"seconds":30}}' | nc -U "$sock"
+echo '{"method":"search.play","params":{"query":"kinetic radiohead"}}' | nc -U "$sock"
+```
+
+| Method | Params | Does |
+| --- | --- | --- |
+| `player.play`, `player.pause`, `player.toggle` | none | Transport |
+| `queue.next`, `queue.previous` | none | Skip forward or back |
+| `player.seek` | `{ "seconds": 30 }` | Seek within the track |
+| `player.setVolume` | `{ "volume": 0.5 }` | Volume from 0 to 1 |
+| `player.get`, `queue.get` | none | Read the player state or the queue |
+| `search.play` | `{ "query": "song name" }` | Search songs, play the top result, and reply with it |
+
+Everything except `search.play` is the bridge request of the same name.
+No other bridge request is accepted.
+
 ## Testing
 
 ```bash
