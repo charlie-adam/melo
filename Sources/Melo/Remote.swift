@@ -23,7 +23,7 @@ enum RemoteRequest: Decodable, Equatable {
   static func allows(_ request: Request) -> Bool {
     switch request {
     case .playerPlay, .playerPause, .playerToggle, .playerSeek, .playerSetVolume, .playerGet, .queueNext,
-      .queuePrevious, .queueGet:
+      .queuePrevious, .queueGet, .queueSetShuffle:
       true
     default: false
     }
