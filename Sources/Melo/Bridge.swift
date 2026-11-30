@@ -44,6 +44,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
   static func handle(_ body: Any, satellite: Bool = false) async throws -> Any {
     let request = try JSONDecoder().decode(Request.self, from: JSONSerialization.data(withJSONObject: body))
     guard !satellite || satelliteMay(request) else { throw Refused(description: "Not allowed from this page") }
+    return try await run(request)
+  }
+
+  /// Runs a decoded request. The control socket comes in here too, after its own allowlist.
+  static func run(_ request: Request) async throws -> Any {
     switch request {
     case .ping(let params):
       log.debug("ping sentAt=\(params.sentAt)")

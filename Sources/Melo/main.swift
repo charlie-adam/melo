@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
   var uiNavigation: UINavigation!
   var nowPlaying: NowPlaying!  // Queue
+  var remote: RemoteServer?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // Restore the login from the Keychain, push auth changes to the UI, and the live self-test.
@@ -122,6 +123,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     startMedia(mainView: webView, root: ui, devURL: dev)  // Settings, menu bar item, mini player.
     queue.restore()
+    // The control socket for other local tools, in Remote.swift.
+    do {
+      remote = try RemoteServer(path: RemoteServer.defaultPath)
+    } catch {
+      log.error("Control socket did not start: \(error)")
+    }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate()
   }
@@ -129,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   // Queue: save the position on the way out.
   func applicationWillTerminate(_ notification: Notification) {
     Queue.shared?.save()
+    remote?.stop()
   }
 
   // Player: closing the window only hides it, so playback carries on; the Dock icon brings it back.

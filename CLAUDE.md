@@ -27,6 +27,7 @@ Project rules for agents working on Melo, a personal macOS YouTube Music client.
 | `Sources/Melo/NowPlaying.swift` | Media keys and the Now Playing card through `MPRemoteCommandCenter` |
 | `Sources/Melo/Lyrics.swift` | LRCLIB lookups |
 | `Sources/Melo/Settings.swift` | Settings in UserDefaults |
+| `Sources/Melo/Remote.swift` | Control socket for other local tools, at `~/Library/Application Support/Melo/control.sock` |
 | `Sources/Melo/Satellites.swift` | Menu bar panel and mini player, both showing the UI at `#menubar` and `#mini` |
 | `Sources/Melo/*SelfTest.swift` | Live checks run with `MELO_SELFTEST`, `MELO_PLAYER_SELFTEST` and `MELO_QUEUE_SELFTEST` |
 | `Tests/MeloTests/` | Swift Testing tests |
