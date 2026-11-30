@@ -8,7 +8,7 @@
 // Settled expectations stay, because screens may still hold a list fetched before the change.
 // Kaset does the same in LibraryContentReconciler.swift, with more cases.
 import { call } from './api/call'
-import type { Item, LikeStatus, Playlist } from './api/models'
+import type { Item, LikeStatus, Playlist, PlaylistDetails } from './api/models'
 import { parsePlaylistPage } from './api/parse/collection'
 import { parseLibrary } from './api/parse/library'
 import { libraryAlbums, libraryPlaylists, likedSongs } from './api/requests'
@@ -56,6 +56,17 @@ export function useKnown<T extends Known>(key: string | undefined, fallback: T):
   const map = useKnownMap()
   return key === undefined ? fallback : ((map.get(key) as T | undefined) ?? fallback)
 }
+
+// Playlist details edited in this session, by playlist id. They stand in for the fetched ones, which can still be the
+// old ones straight after an edit.
+
+const details = createStore<ReadonlyMap<string, PlaylistDetails>>(new Map())
+
+export function rememberDetails(playlistId: string, value: PlaylistDetails) {
+  details.set(new Map(details.get()).set(playlistId, value))
+}
+
+export const useEditedDetails = (playlistId: string | undefined) => useStore(details).get(playlistId ?? '')
 
 // Pending list membership.
 
@@ -106,21 +117,22 @@ export function forgetExpectation(list: ListName, id: string) {
   pending.set(pending.get().filter((e) => !same(e, list, id)))
 }
 
-/** `items` with pending removals hidden and pending additions the server lacks shown first. */
-export function reconcile<T extends Item>(list: ListName | undefined, items: T[], expectations = pending.get()): T[] {
+/** `items` with pending removals hidden, pending additions the server lacks shown first, and edited titles applied. */
+export function reconcile<T extends Item>(list: ListName | undefined, items: T[], expectations = pending.get(), edited = details.get()): T[] {
+  const retitle = (i: T): T => (i.kind === 'playlist' && edited.has(i.playlistId) ? { ...i, title: edited.get(i.playlistId)!.title } : i)
   const mine = expectations.filter((e) => e.list === list)
-  if (mine.length === 0) return items
+  if (mine.length === 0) return edited.size === 0 ? items : items.map(retitle)
   const hidden = new Set(mine.filter((e) => !e.present).map((e) => e.id))
   const kept = items.filter((i) => !hidden.has(itemId(i)))
   const ids = new Set(kept.map(itemId))
   const added = mine.filter((e) => e.present && e.item && !ids.has(e.id)).map((e) => e.item as T)
   // Liked music (LM) stays first in the rail, above anything added since the last fetch.
   const liked = kept.filter((i) => itemId(i) === 'LM')
-  return [...liked, ...added.reverse(), ...kept.filter((i) => itemId(i) !== 'LM')]
+  return [...liked, ...added.reverse(), ...kept.filter((i) => itemId(i) !== 'LM')].map(retitle)
 }
 
 export function useReconciled<T extends Item>(list: ListName | undefined, items: T[]): T[] {
-  return reconcile(list, items, useStore(pending))
+  return reconcile(list, items, useStore(pending), useStore(details))
 }
 
 async function fetchList(list: ListName): Promise<Item[]> {
@@ -172,6 +184,7 @@ export function resetLibraryState() {
   timers.clear()
   pending.set([])
   known.set(new Map())
+  details.set(new Map())
   armedCount = 0
   playlists.set([])
 }

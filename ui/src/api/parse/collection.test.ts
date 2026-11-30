@@ -102,6 +102,58 @@ describe('parsePlaylistContinuation', () => {
   })
 })
 
+describe('parsePlaylistPage, your own playlist', () => {
+  // Synthetic, in the shape of a signed-in capture: the edit header sits beside the responsive header.
+  const owned = (editHeader: Record<string, unknown>) => ({
+    contents: {
+      twoColumnBrowseResultsRenderer: {
+        tabs: [
+          {
+            tabRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [
+                    {
+                      musicEditablePlaylistDetailHeaderRenderer: {
+                        header: { musicResponsiveHeaderRenderer: { title: { runs: [{ text: 'Late trains' }] }, subtitle: { runs: [{ text: 'Playlist' }, { text: ' • ' }, { text: 'Unlisted' }] } } },
+                        editHeader: { musicPlaylistEditHeaderRenderer: editHeader },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+  })
+
+  it('reads the visibility and description from the edit header', () => {
+    const page = parsePlaylistPage(owned({ title: { runs: [{ text: 'Late trains' }] }, description: { runs: [{ text: 'For the ' }, { text: 'last bus' }] }, privacy: 'UNLISTED' }), 'VLPLa')
+    expect(page).toMatchObject({ editable: true, privacy: 'UNLISTED', description: 'For the last bus' })
+    expect(page.playlist).toMatchObject({ title: 'Late trains', subtitle: 'Playlist • Unlisted' })
+  })
+
+  it('leaves out an empty description and a visibility it does not know', () => {
+    const page = parsePlaylistPage(owned({ privacy: 'FRIENDS' }), 'VLPLa')
+    expect(page.description).toBeUndefined()
+    expect(page.privacy).toBeUndefined()
+  })
+})
+
+// Signed-in captures of your own playlists, saved as owned-playlist-*.json in the git-ignored private folder.
+const ownedCaptures = import.meta.glob('../__fixtures__/private/owned-playlist-*.json', { eager: true, import: 'default' })
+describe.skipIf(Object.keys(ownedCaptures).length === 0)('parsePlaylistPage, signed-in captures of your own playlists', () => {
+  it('reads a title and a visibility from every one', () => {
+    for (const raw of Object.values(ownedCaptures)) {
+      const page = parsePlaylistPage(raw, 'VLPLcaptured')
+      expect(page.playlist.title).not.toBe('')
+      expect(['PRIVATE', 'UNLISTED', 'PUBLIC']).toContain(page.privacy)
+    }
+  })
+})
+
 describe('parsePlaylistPage, liked songs', () => {
   // Synthetic: hand-built from Kaset's paths, since VLLM needs a signed-in account.
   const page = parsePlaylistPage(fixture('synthetic-liked-songs'), 'VLLM')
@@ -109,6 +161,7 @@ describe('parsePlaylistPage, liked songs', () => {
   it('reads the header inside the editable header wrapper', () => {
     expect(page.playlist).toMatchObject({ browseId: 'VLLM', playlistId: 'LM', title: 'Liked music', trackCount: 2345 })
     expect(page.editable).toBe(true)
+    expect(page.privacy).toBeUndefined()
   })
 
   it('reads like status and takes setVideoId from the remove menu when playlistItemData lacks it', () => {

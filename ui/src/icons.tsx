@@ -15,6 +15,7 @@ import {
   Maximize2,
   MicVocal,
   Pause,
+  Pencil,
   PictureInPicture2,
   Play,
   Plus,
@@ -66,6 +67,7 @@ const shapes = {
   offline: WifiOff,
   mini: PictureInPicture2,
   expand: Maximize2,
+  edit: Pencil,
 } satisfies Record<string, LucideIcon>
 
 const solid = new Set<IconName>(['more', 'play', 'pause', 'previous', 'next'])

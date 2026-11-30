@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addToPlaylist, createPlaylist, removeFromPlaylist, setLiked, setSaved, setSubscribed } from './actions'
+import { addToPlaylist, createPlaylist, editPlaylist, removeFromPlaylist, setLiked, setSaved, setSubscribed } from './actions'
 import { ApiCallError, call } from './api/call'
 import type { Album, ArtistPage, Playlist, Song } from './api/models'
 import type { ApiRequest } from './api/requests'
@@ -193,6 +193,32 @@ describe('playlists', () => {
     callMock.mockRejectedValueOnce(new ApiCallError({ kind: 'network' }))
     await expect(createPlaylist('Gym 2026', 'PRIVATE')).rejects.toThrow()
     expect(reconcile('playlists', [])).toEqual([])
+  })
+})
+
+describe('playlist details', () => {
+  const before = { title: 'Late trains', description: 'For the last bus', privacy: 'PRIVATE' as const }
+
+  it('sends only what changed and shows the new title in library lists', async () => {
+    callMock.mockResolvedValueOnce({ status: 'STATUS_SUCCEEDED' })
+    await editPlaylist('PLa', before, { ...before, title: 'Night bus', privacy: 'PUBLIC' })
+    expect(requested()[0]).toEqual({
+      endpoint: 'browse/edit_playlist',
+      body: {
+        playlistId: 'PLa',
+        actions: [
+          { action: 'ACTION_SET_PLAYLIST_NAME', playlistName: 'Night bus' },
+          { action: 'ACTION_SET_PLAYLIST_PRIVACY', playlistPrivacy: 'PUBLIC' },
+        ],
+      },
+    })
+    expect(reconcile('playlists', [playlist]).map((p) => p.title)).toEqual(['Night bus'])
+  })
+
+  it('throws and keeps the old title when the call fails, so the dialog can stay open', async () => {
+    callMock.mockResolvedValueOnce({ status: 'STATUS_FAILED' })
+    await expect(editPlaylist('PLa', before, { ...before, title: 'Night bus' })).rejects.toThrow()
+    expect(reconcile('playlists', [playlist]).map((p) => p.title)).toEqual(['Late trains'])
   })
 })
 

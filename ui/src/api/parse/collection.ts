@@ -1,4 +1,5 @@
 import type { Album, AlbumPage, Playlist, PlaylistPage, Song, TracksPage } from '../models'
+import type { Privacy } from '../requests'
 import {
   artists,
   findKey,
@@ -113,8 +114,11 @@ export function parsePlaylistPage(raw: Raw, browseId: string): PlaylistPage {
     subtitle: text(h.subtitle),
   }
   const page: PlaylistPage = { playlist, tracks: songs(shelf?.contents) }
-  const desc = description(h)
+  // Your own playlist's edit header holds the details as the edit dialog needs them.
+  const edit = findKey(raw?.contents, 'musicPlaylistEditHeaderRenderer')
+  const desc = edit ? text(edit.description) : description(h)
   if (desc) page.description = desc
+  if (PRIVACY.includes(edit?.privacy)) page.privacy = edit.privacy
   if (second) page.secondSubtitle = second
   const inLibrary = saved(h)
   if (inLibrary !== undefined) page.saved = inLibrary
@@ -123,6 +127,8 @@ export function parsePlaylistPage(raw: Raw, browseId: string): PlaylistPage {
   if (continuation) page.continuation = continuation
   return page
 }
+
+const PRIVACY: Privacy[] = ['PRIVATE', 'UNLISTED', 'PUBLIC']
 
 function author(h: Raw): Playlist['author'] {
   const facepile = h.facepile?.avatarStackViewModel

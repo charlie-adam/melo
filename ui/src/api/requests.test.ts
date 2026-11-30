@@ -60,6 +60,24 @@ describe('requests', () => {
     expect(r.createPlaylist('Late trains', 'UNLISTED', ['v1']).body).toEqual({ title: 'Late trains', privacyStatus: 'UNLISTED', videoIds: ['v1'] })
   })
 
+  it('edits playlist details, sending only the fields given', () => {
+    expect(r.editPlaylistDetails('VLPLabc', { title: 'Night bus', description: '', privacy: 'UNLISTED' })).toEqual({
+      endpoint: 'browse/edit_playlist',
+      body: {
+        playlistId: 'PLabc',
+        actions: [
+          { action: 'ACTION_SET_PLAYLIST_NAME', playlistName: 'Night bus' },
+          { action: 'ACTION_SET_PLAYLIST_DESCRIPTION', playlistDescription: '' },
+          { action: 'ACTION_SET_PLAYLIST_PRIVACY', playlistPrivacy: 'UNLISTED' },
+        ],
+      },
+    })
+    expect(r.editPlaylistDetails('PLabc', { privacy: 'PUBLIC' }).body).toEqual({
+      playlistId: 'PLabc',
+      actions: [{ action: 'ACTION_SET_PLAYLIST_PRIVACY', playlistPrivacy: 'PUBLIC' }],
+    })
+  })
+
   it('adds and removes playlist rows', () => {
     expect(r.addToPlaylistMenu('v1')).toEqual({ endpoint: 'playlist/get_add_to_playlist', body: { videoIds: ['v1'] } })
     expect(r.addPlaylistItem('VLPLabc', 'v1')).toEqual({
