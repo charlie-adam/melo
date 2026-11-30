@@ -1,12 +1,12 @@
 // Library mutations the screens call. Each one updates the shared state in ./library first, so
 // every view of the same song, album or artist changes at once, then rolls back and says so if the call fails.
 import { ApiCallError, call } from './api/call'
-import type { Album, ArtistPage, LikeStatus, Playlist, Song } from './api/models'
+import type { Album, ArtistPage, LikeStatus, Playlist, PlaylistDetails, Song } from './api/models'
 import { checkStatus, parseAddedSetVideoId, parseCreatedPlaylistId } from './api/parse/mutation'
 import { parseWatchNext } from './api/parse/watch'
 import * as requests from './api/requests'
 import type { ApiRequest, Privacy } from './api/requests'
-import { confirmExpectation, expectInList, forgetExpectation, recall, remember, useKnown, useKnownMap, type Known, type ListName } from './library'
+import { confirmExpectation, expectInList, forgetExpectation, recall, remember, rememberDetails, useKnown, useKnownMap, type Known, type ListName } from './library'
 import { createStore, useStore } from './store'
 import { toast } from './toasts'
 import { useApi } from './useApi'
@@ -184,6 +184,16 @@ export async function createPlaylist(title: string, privacy: Privacy, song?: Son
   expectInList('playlists', id, true, playlist)
   confirmExpectation('playlists', id)
   toast(song ? `Added to ${title}` : `Created ${title}`)
+}
+
+/** Saves the details that changed between `before` and `after`. Throws on failure so the dialog can stay open. */
+export async function editPlaylist(playlistId: string, before: PlaylistDetails, after: PlaylistDetails): Promise<void> {
+  const changes: Partial<PlaylistDetails> = {}
+  if (after.title !== before.title) changes.title = after.title
+  if (after.description !== before.description) changes.description = after.description
+  if (after.privacy !== before.privacy) changes.privacy = after.privacy
+  checkStatus(await call(requests.editPlaylistDetails(playlistId, changes)))
+  rememberDetails(playlistId, after)
 }
 
 // Artists

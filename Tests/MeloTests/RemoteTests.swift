@@ -39,6 +39,29 @@ import Testing
     #expect(item.album?.name == "Pyramid Song")
     #expect(Remote.topSong(in: ["contents": [:]]) == nil)
   }
+
+  @Test func decodesPlaylistMethods() throws {
+    #expect(try decode(["method": "playlists.list"]) == .playlistsList)
+    #expect(try decode(["method": "playlist.play", "params": ["playlistId": "PLabc"]]) == .playlistPlay(PlaylistParams(playlistId: "PLabc")))
+    #expect(
+      try decode(["method": "playlist.addCurrent", "params": ["playlistId": "LM"]])
+        == .playlistAddCurrent(PlaylistParams(playlistId: "LM")))
+    #expect(throws: DecodingError.self) { try decode(["method": "playlist.play", "params": ["playlistId": "PL/../x"]]) }
+  }
+
+  @Test func readsLibraryPlaylistsAndPlaylistSongs() throws {
+    let library = try fixture("synthetic-library-playlists")
+    #expect(Remote.libraryPlaylists(in: library).map(\.title) == ["Liked music", "Synthetic Road Trip"])
+    #expect(Remote.libraryPlaylists(in: library).map(\.playlistId) == ["LM", "PLsyntheticplaylist0001"])
+    let songs = Remote.playlistSongs(in: try fixture("playlist"))
+    #expect(!songs.isEmpty)
+    #expect(songs.allSatisfy { !$0.title.isEmpty && !$0.artists.isEmpty })
+  }
+
+  func fixture(_ name: String) throws -> Any {
+    let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../ui/src/api/__fixtures__/\(name).json")
+    return try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+  }
 }
 
 @Suite(.serialized) struct RemoteServerTests {

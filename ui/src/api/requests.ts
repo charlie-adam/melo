@@ -122,6 +122,15 @@ export function removePlaylistItem(playlistId: string, videoId: string, setVideo
   }
 }
 
+/** Sets the title, description or visibility of a playlist you own. Pass only what changed. */
+export function editPlaylistDetails(playlistId: string, changes: { title?: string; description?: string; privacy?: Privacy }): ApiRequest {
+  const actions: Record<string, unknown>[] = []
+  if (changes.title !== undefined) actions.push({ action: 'ACTION_SET_PLAYLIST_NAME', playlistName: changes.title })
+  if (changes.description !== undefined) actions.push({ action: 'ACTION_SET_PLAYLIST_DESCRIPTION', playlistDescription: changes.description })
+  if (changes.privacy !== undefined) actions.push({ action: 'ACTION_SET_PLAYLIST_PRIVACY', playlistPrivacy: changes.privacy })
+  return { endpoint: 'browse/edit_playlist', body: { playlistId: withoutVL(playlistId), actions } }
+}
+
 /** Takes the artist page's subscribe-button channel id, which can differ from its browse id. */
 export function subscribe(channelId: string, subscribed: boolean): ApiRequest {
   return { endpoint: subscribed ? 'subscription/subscribe' : 'subscription/unsubscribe', body: { channelIds: [channelId] } }

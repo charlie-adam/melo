@@ -1,4 +1,5 @@
 // Plain models the screens render. The parsers in ./parse turn raw InnerTube JSON into these.
+import type { Privacy } from './requests'
 
 export interface Thumbnail {
   url: string
@@ -152,6 +153,13 @@ export interface AlbumPage {
   saved?: boolean
 }
 
+/** The details of your own playlist that the edit dialog changes. */
+export interface PlaylistDetails {
+  title: string
+  description: string
+  privacy: Privacy
+}
+
 export interface PlaylistPage {
   playlist: Playlist
   description?: string
@@ -161,6 +169,8 @@ export interface PlaylistPage {
   saved?: boolean
   /** The signed-in account owns it, so rows can be removed. */
   editable?: boolean
+  /** From the edit header, which only playlists whose details you can edit have. Liked music has none. */
+  privacy?: Privacy
 }
 
 export interface TracksPage {

@@ -1,15 +1,18 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { setSaved, useSaved } from '../actions'
-import type { Album, Playlist, Song, Thumbnail } from '../api/models'
+import type { Album, Playlist, PlaylistDetails, Song, Thumbnail } from '../api/models'
 import { parseAlbumPage, parsePlaylistContinuation, parsePlaylistPage } from '../api/parse/collection'
-import { album, browseContinuation, playlist } from '../api/requests'
+import { album, browseContinuation, playlist, type Privacy } from '../api/requests'
 import { Art, PlaylistTile } from '../components/Art'
+import { EditPlaylistDialog } from '../components/EditPlaylist'
 import { ArtistLinks, dot, playFrom, shuffled } from '../components/items'
+import { VISIBILITY } from '../components/NewPlaylist'
 import { Sentinel } from '../components/Sentinel'
 import { Shelf } from '../components/Shelf'
 import { EmptyState, LoadError, PageSkeleton } from '../components/States'
 import { TrackTable } from '../components/TrackTable'
 import { Icon } from '../icons'
+import { useEditedDetails } from '../library'
 import type { Route } from '../nav/history'
 import type { QueueSource } from '../queue'
 import { useApi, usePaged } from '../useApi'
@@ -17,7 +20,7 @@ import './Collection.css'
 
 const bullets = (text: string | undefined) => text?.replaceAll(' • ', ' · ')
 
-function Header({ art, kind, title, byline, item, saved: fromServer = false, canSave, tracks, source }: { art: ReactNode; kind: string; title: string; byline: ReactNode; item: Album | Playlist; saved?: boolean; canSave: boolean; tracks: Song[]; source: QueueSource }) {
+function Header({ art, kind, title, byline, item, saved: fromServer = false, canSave, onEdit, tracks, source }: { art: ReactNode; kind: string; title: string; byline: ReactNode; item: Album | Playlist; saved?: boolean; canSave: boolean; onEdit?: () => void; tracks: Song[]; source: QueueSource }) {
   const first = tracks.findIndex((t) => t.playable)
   const saved = useSaved(item, fromServer)
   return (
@@ -40,6 +43,12 @@ function Header({ art, kind, title, byline, item, saved: fromServer = false, can
             <button type="button" className="btn" aria-pressed={saved} disabled={!item.playlistId} onClick={() => void setSaved(item, !saved, fromServer)}>
               <Icon name={saved ? 'check' : 'plus'} size={15} />
               {saved ? 'In library' : 'Save to library'}
+            </button>
+          )}
+          {onEdit && (
+            <button type="button" className="btn" onClick={onEdit}>
+              <Icon name="edit" size={14} />
+              Edit
             </button>
           )}
         </div>
@@ -91,13 +100,27 @@ const parseMore = (raw: unknown) => {
   return { items: page.tracks, continuation: page.continuation }
 }
 
+const privacyLabel = (privacy: Privacy) => VISIBILITY.find((v) => v.value === privacy)?.label
+
+/** The subtitle with its visibility word swapped after an edit: "Playlist • Private • 2026". */
+function withPrivacy(subtitle: string, from: Privacy, to: Privacy): string {
+  return subtitle
+    .split(' • ')
+    .map((s) => (s === privacyLabel(from) ? privacyLabel(to) : s))
+    .join(' • ')
+}
+
 export function PlaylistScreen({ browseId }: { browseId: string }) {
   const { data, error } = useApi(playlist(browseId), (raw) => parsePlaylistPage(raw, browseId))
   const first = useMemo(() => data && { items: data.tracks, continuation: data.continuation }, [data])
   const { items: tracks, token, more } = usePaged<Song>(first, browseContinuation, parseMore)
+  const edited = useEditedDetails(data?.playlist.playlistId)
+  const [editing, setEditing] = useState(false)
   if (error) return <LoadError />
   if (!data) return <PageSkeleton header />
-  const p = data.playlist
+  const fetched: PlaylistDetails | undefined = data.privacy && { title: data.playlist.title, description: data.description ?? '', privacy: data.privacy }
+  const details = edited ?? fetched
+  const p = edited && fetched ? { ...data.playlist, title: edited.title, subtitle: withPrivacy(data.playlist.subtitle, fetched.privacy, edited.privacy) } : data.playlist
   const source = { label: p.title, route: { name: 'playlist', browseId } as Route }
   const kind = p.playlistId === 'LM' ? 'Auto playlist' : (bullets(p.subtitle) ?? 'Playlist')
   return (
@@ -124,9 +147,11 @@ export function PlaylistScreen({ browseId }: { browseId: string }) {
         item={p}
         saved={data.saved}
         canSave={p.playlistId !== 'LM' && !data.editable}
+        onEdit={details && (() => setEditing(true))}
         tracks={tracks}
         source={source}
       />
+      <EditPlaylistDialog playlistId={p.playlistId} details={editing ? details : undefined} close={() => setEditing(false)} />
       {tracks.length > 0 ? (
         <TrackTable tracks={tracks} variant="playlist" source={source} playlist={data.editable && p.playlistId !== 'LM' ? p : undefined} />
       ) : (
